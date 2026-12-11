@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}</style>
+<title>Симулятор коина</title>
+<meta name="claude:search" content="Мобильный кликер на русском с вкладками: монета, бизнес, мини-игры (спринт, дождь, боссы, пары, реакция, три в ряд), цели и профиль со скинами. Яркий мультяшный стиль, монета с лицом, боссы и задания на день. Другие названия: coin clicker, тапалка.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap">
+<style>
+/* Один экран: шапка со счётом, вкладка, нижнее меню. Всегда яркий мультяшный вид. */
+:root{--sky:#5b3fd6;--sky2:#1f7fd1;--panel:#fff;--text:#2b1d55;--soft:#675a8e;--gold:#ffc928;--pink:#ff5c8a;--green:#35c76f;--price:#b8430a;--white:#fff;color-scheme:light}
+html,body{height:100%}
+/* без увеличения экрана и выделения при быстрых нажатиях */
+*{touch-action:pan-y;-webkit-touch-callout:none}
+#coin,#boss,#react,#field,.drop{touch-action:none}
+body{background:linear-gradient(170deg,var(--sky),var(--sky2));color:var(--white);font:600 15px/1.4 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+#app{height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;position:relative}
+button{font:inherit;color:var(--text);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header,#view{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{padding-block:10px;text-align:center}
+#score{font-size:40px;font-weight:900;line-height:1.15;text-shadow:0 3px 0 var(--text);font-variant-numeric:tabular-nums}
+#rate,#lvl{font-size:13px}
+#view{flex:1;min-height:0;overflow-y:auto;padding-block:8px 14px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--panel);border-top:3px solid var(--text);padding:6px 6px 8px}
+nav button{background:none;border:0;border-radius:14px;padding:5px 0;font-size:12px;font-weight:800;color:var(--soft)}
+nav button span{display:block;font-size:24px;line-height:1.3}
+nav button[aria-selected=true]{background:var(--gold);color:var(--text)}
+h2{font-size:19px;font-weight:900;margin:4px 0 10px;text-shadow:0 2px 0 var(--text)}
+.list{display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
+.item[hidden]{display:none}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel);color:var(--text);border:3px solid var(--text);border-radius:18px;box-shadow:0 4px 0 var(--text);padding:10px 14px;text-align:left;min-height:62px}
+.item:disabled{background:#d9d4ea;cursor:default}
+button.item:not(:disabled):active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--text)}
+.item b{display:block;font-weight:900}.item small{color:var(--soft);display:block}
+.price{color:var(--price);font-weight:900;white-space:nowrap}
+.btn{display:block;width:100%;background:var(--gold);border:3px solid var(--text);border-radius:18px;box-shadow:0 4px 0 var(--text);padding:13px;font-weight:900}
+.coin{display:block;border-radius:50%;border:5px solid var(--text);background:radial-gradient(circle at 35% 30%,var(--c1),var(--c2) 55%,var(--c3));box-shadow:inset 0 0 0 10px var(--c2),inset 0 0 0 14px var(--c3),0 12px 0 var(--text);padding:0;font-size:72px;font-weight:900;position:relative}
+.coin span{display:block;width:100%;height:100%}
+.coin svg{width:100%;height:100%;pointer-events:none}
+.coin em{position:absolute;top:-24px;left:0;right:0;font-style:normal;font-size:54px;pointer-events:none}
+#coin{margin:30px auto 26px;width:min(62vw,230px,35vh);min-width:150px;aspect-ratio:1;transition:transform .07s}
+#coin.hit{transform:translateY(6px) scale(.93,.9)}
+.bar{height:14px;background:var(--panel);border:3px solid var(--text);border-radius:9px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--green);width:0}
+.center{text-align:center}
+#count{font-size:56px;margin:0}
+.pop{position:fixed;pointer-events:none;font-size:26px;font-weight:900;color:var(--gold);text-shadow:0 2px 0 var(--text),0 0 4px var(--text);animation:up .7s ease-out forwards;z-index:9}
+@keyframes up{to{transform:translateY(-70px) scale(1.2);opacity:0}}
+#toast{position:absolute;left:16px;right:16px;bottom:96px;background:var(--text);color:var(--white);border-radius:16px;padding:10px 14px;text-align:center;z-index:8}
+#field{position:relative;height:min(50vh,420px);background:#bfe9ff;border:3px solid var(--text);border-radius:20px;overflow:hidden;touch-action:none}
+.drop{position:absolute;width:60px;height:60px;border:3px solid var(--text);border-radius:50%;background:var(--gold);font-size:28px;font-weight:900;padding:0}
+.drop.bomb{background:var(--pink)}
+#cards,#board{display:grid;gap:7px;margin-bottom:14px}
+#cards{grid-template-columns:repeat(4,1fr)}
+#board{grid-template-columns:repeat(6,1fr);gap:5px}
+#cards button,#board button{aspect-ratio:1;border-radius:12px;border:3px solid var(--text);background:var(--panel);font-size:28px;padding:0;min-width:0}
+#cards button.open,#board button.sel{background:var(--gold)}
+#cards button.done{background:var(--green)}
+#react{height:240px;font-size:24px}
+#react.go{background:var(--green)}
+#boss{font-size:110px;width:200px;height:200px;border-radius:50%;border:5px solid var(--text);background:var(--pink);margin:14px auto;display:block;padding:0}
+#boss:active{transform:scale(.93)}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#coin{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header><div id="score">0</div><div id="rate"></div><div class="bar"><i id="lbar"></i></div><div id="lvl" class="muted"></div></header>
+ <div id="view"></div>
+ <nav id="nav"></nav>
+ <div id="toast" role="status" hidden></div>
+</div>
+<script>
+// ==================== НАСТРОЙКИ: меняй числа здесь ====================
+let startCoins = 0;          // сколько коинов у нового игрока
+let tapStart = 1;            // сколько даёт одно нажатие в самом начале
+let priceGrowth = 1.19;      // как дорожают покупки (1.10 легче, 1.30 труднее)
+let comboMax = 2;            // самое большое комбо (×2)
+let critChance = 2;          // шанс крита в процентах
+let critPower = 10;          // во сколько раз крит сильнее
+let sprintTime = 15;         // спринт, секунд
+let rainTime = 20;           // золотой дождь, секунд
+let bossTime = 30;           // бой с боссом, секунд
+let bossLife = 800;          // здоровье первого босса
+let matchMoves = 15;         // ходов в «Три в ряд»
+let restMinutes = 3;         // отдых мини-игр, минут
+let eraPrice = 500000000;    // цена первой «Новой эры»
+// ======================================================================
+
+const UPGRADES = [
+ ['Крепкий палец','👆',1,0,300], ['Копилка','🐷',0,1,750], ['Лимонадный ларёк','🍋',0,4,4500],
+ ['Перчатка майнера','🧤',4,0,9000], ['Видеокарта','🖥️',0,15,27000], ['Кофейня','☕',0,50,135000],
+ ['Ферма','🏭',0,170,660000], ['Золотой палец','✨',30,0,900000], ['Дата-центр','🗄️',0,600,3300000],
+ ['Банк','🏦',0,2200,18000000], ['Биржа','📈',0,8000,105000000], ['Алмазный палец','💎',250,0,150000000],
+ ['Космодром','🚀',0,30000,600000000], ['Лунная шахта','🌙',0,120000,3.6e9], ['Марсианский город','🪐',0,500000,2.4e10],
+ ['Галактический банк','🌌',0,2200000,1.8e11]
+].map(([name,icon,tap,auto,price])=>({name,icon,tap,auto,price}));
+const LEVELS=[0,500,3000,15000,60000,250000,1e6,5e6,2e7,1e8,5e8,2e9,1e10,5e10,2.5e11,1e12];
+const RANKS=['Новичок','Копильщик','Торговец','Мастер','Майнер','Делец','Миллионер','Инвестор','Банкир','Магнат','Олигарх','Монополист','Властелин монет','Звёздный магнат','Легенда','Император коинов'];
+const UNLOCK={sprint:2,rain:3,boss:4,memory:5,reaction:6,match:7};
+const MILESTONES=[10,25,50,100,150,200];
+const SKINS = [
+ {name:'Золото',  sign:'', c:['#fff3b0','#ffc928','#e08a00'], price:0},
+ {name:'Серебро', sign:'🎀', c:['#ffffff','#c3ced6','#6c7d8a'], price:20000},
+ {name:'Рубин',   sign:'🎩', c:['#ffb3b3','#e4485a','#8c1c30'], price:500000},
+ {name:'Изумруд', sign:'👑', c:['#c4ffd9','#31c77a','#0f6e43'], price:2e7},
+ {name:'Космос',  sign:'🛸', c:['#d8d0ff','#7a68e0','#33267a'], price:1e9}
+];
+// [название, описание, показатель, цель, награда]
+const GOALS = [
+ ['Первые шаги','Нажми 100 раз','taps',100,100], ['Мозоль','Нажми 2 000 раз','taps',2000,3000],
+ ['Железный палец','Нажми 20 000 раз','taps',20000,100000], ['Легендарный палец','Нажми 100 000 раз','taps',1e5,5e6],
+ ['Тысячник','Заработай 10 000','earned',1e4,500], ['Миллионер','Заработай 1 000 000','earned',1e6,50000],
+ ['Миллиардер','Заработай миллиард','earned',1e9,5e7], ['Предприниматель','Купи 10 улучшений','bought',10,1000],
+ ['Магнат','Купи 100 улучшений','bought',100,100000], ['Империя','Купи 300 улучшений','bought',300,1e7],
+ ['Спринтер','80 нажатий в спринте','sprint',80,5000], ['Ловец','25 монет за один дождь','rain',25,10000],
+ ['Отличная память','Собери пары за 10 ходов','memoryWins',1,30000], ['Память чемпиона','10 раз собери пары за 10 ходов','memoryWins',10,2e6],
+ ['Новое начало','Начни новую эру','eras',1,1e6], ['Охотник','Победи 3 боссов','boss',3,20000],
+ ['Гроза боссов','Победи 8 боссов','boss',8,5e6], ['Три в ряд','Собери 80 фишек за игру','match',80,50000]
+];
+const KEY='coin-sim-v2', $=id=>document.getElementById(id);
+const fresh=()=>({coins:startCoins,owned:[],time:Date.now(),taps:0,earned:0,bought:0,sprint:0,rain:0,memoryWins:0,claimed:[],skins:[0],skin:0,daily:0,streak:0,eras:0,cd:{},plays:0,boss:0,match:0,react:0,tasks:null,sound:true,vibro:true});
+let s=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)); if(v&&Array.isArray(v.owned)) s=Object.assign(fresh(),v);}catch(e){}
+UPGRADES.forEach((u,i)=>s.owned[i]=s.owned[i]||0);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}};
+
+const mult=()=>1+s.eras*0.25;
+// на 10, 25, 50... штуках доход этого улучшения удваивается
+const boost=i=>2**MILESTONES.filter(m=>s.owned[i]>=m).length;
+const sum=k=>UPGRADES.reduce((a,u,i)=>a+u[k]*s.owned[i]*boost(i),0);
+const level=()=>LEVELS.filter(x=>s.earned>=x).length;
+const tapPower=()=>(tapStart+sum('tap'))*mult();
+const perSec=()=>sum('auto')*mult();
+const price=i=>Math.floor(UPGRADES[i].price*Math.pow(priceGrowth,s.owned[i]));
+const eraNeed=()=>eraPrice*Math.pow(4,s.eras);
+const fmt=n=>{n=Math.floor(n); return n<1e6?n.toLocaleString('ru-RU'):n.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:2});};
+const earn=n=>{s.coins+=n; s.earned+=n;};
+
+let audio;
+function beep(f){
+ if(!s.sound) return;
+ try{audio=audio||new AudioContext(); const o=audio.createOscillator(), g=audio.createGain();
+  o.frequency.value=f; g.gain.setValueAtTime(.08,audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+.1);}catch(e){}
+}
+const buzz=ms=>{if(s.vibro&&navigator.vibrate) navigator.vibrate(ms);};
+let toastT;
+function toast(t){$('toast').textContent=t; $('toast').hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>$('toast').hidden=true,2500);}
+function pop(x,y,t){const e=document.createElement('div'); e.className='pop'; e.textContent=t; e.style.left=(x-16)+'px'; e.style.top=(y-30)+'px'; document.body.appendChild(e); setTimeout(()=>e.remove(),700);}
+// нажатие пальцем и с клавиатуры
+function press(el,fn){
+ el.addEventListener('pointerdown',e=>fn(e.clientX,e.clientY));
+ el.addEventListener('click',e=>{if(e.detail===0){const r=el.getBoundingClientRect(); fn(r.x+r.width/2,r.y+r.height/2);}});
+}
+const face=happy=>`<svg viewBox="0 0 100 100" aria-hidden="true" fill="#2b1d55"><ellipse cx="36" cy="40" rx="7" ry="10"/><ellipse cx="64" cy="40" rx="7" ry="10"/><circle cx="38" cy="36" r="3" fill="#fff"/><circle cx="66" cy="36" r="3" fill="#fff"/><ellipse cx="24" cy="57" rx="7" ry="4" fill="#ff5c8a"/><ellipse cx="76" cy="57" rx="7" ry="4" fill="#ff5c8a"/>${happy?'<path d="M32 57h36q-3 24-18 24T32 57z"/>':'<path d="M36 60q14 15 28 0" fill="none" stroke="#2b1d55" stroke-width="5" stroke-linecap="round"/>'}</svg>`;
+const paint=el=>{const k=SKINS[s.skin]; k.c.forEach((c,i)=>el.style.setProperty('--c'+(i+1),c));};
+
+let tab='tap', timers=[], update=()=>{}, combo=0, lastTap=0, seen=level();
+const stop=()=>{timers.forEach(clearInterval); timers=[];};
+const view=$('view');
+// запрет увеличения: жест двумя пальцами и двойное касание
+const meta=document.querySelector('meta[name=viewport]');
+if(meta) meta.content='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+const block=e=>{if(e.cancelable)e.preventDefault();};
+['gesturestart','gesturechange','dblclick','contextmenu'].forEach(n=>document.addEventListener(n,block,{passive:false}));
+['touchstart','touchmove'].forEach(n=>document.addEventListener(n,e=>{if(e.touches.length>1||e.target.closest('#coin,#boss,#react,#field'))block(e);},{passive:false}));
+function head(){
+ $('score').textContent=fmt(s.coins);
+ $('rate').textContent=`+${fmt(tapPower())} за нажатие · +${fmt(perSec())} в секунду`;
+ const l=level(), from=LEVELS[l-1], to=LEVELS[l];
+ $('lvl').textContent=`Ур. ${l} · ${RANKS[l-1]}`+(to?` · до следующего ${fmt(to-s.earned)}`:'');
+ $('lbar').style.width=(to?(s.earned-from)/(to-from)*100:100)+'%';
+ if(l>seen){seen=l; const open=Object.keys(UNLOCK).some(k=>UNLOCK[k]===l); toast(`Уровень ${l}!`+(open?' Открыт новый режим':'')); beep(880);}
+}
+function item(parent,onclick){const b=document.createElement(onclick?'button':'div'); b.className='item'; if(onclick)b.onclick=onclick; parent.appendChild(b); return b;}
+const row=(title,sub,right)=>`<span><b>${title}</b><small>${sub}</small></span><span class="price">${right}</span>`;
+const put=(el,h)=>{if(el.dataset.h!==h){el.innerHTML=h; el.dataset.h=h;}};
+
+const SCREENS={
+ tap(){
+  view.innerHTML=`<div class="center"><div id="combo" class="muted"></div><div class="bar"><i id="cbar"></i></div><button id="coin" class="coin" aria-label="Нажать на монету"><em>${SKINS[s.skin].sign}</em><span id="face">${face(false)}</span></button><div class="muted">Нажимай быстро: комбо до ×${comboMax}. Иногда выпадает крит ×${critPower}.</div></div>`;
+  paint($('coin'));
+  press($('coin'),(x,y)=>{
+   const now=Date.now(); combo=now-lastTap<600?combo+1:0; lastTap=now;
+   const m=1+Math.min(combo,100)/100*(comboMax-1), crit=Math.random()<critChance/100, g=tapPower()*m*(crit?critPower:1);
+   earn(g); s.taps++; head(); pop(x,y,(crit?'КРИТ +':'+')+fmt(g)); beep(crit?990:520); buzz(crit?40:8);
+   $('coin').classList.add('hit'); setTimeout(()=>$('coin')&&$('coin').classList.remove('hit'),80);
+  });
+  update=()=>{ if(Date.now()-lastTap>600) combo=0; const m=1+Math.min(combo,100)/100*(comboMax-1); const happy=combo>15; if($('coin').dataset.happy!=String(happy)){$('coin').dataset.happy=happy; $('face').innerHTML=face(happy);} $('combo').textContent='Комбо ×'+m.toFixed(1); $('cbar').style.width=Math.min(combo,100)+'%'; };
+ },
+ shop(){
+  view.innerHTML='<h2>Бизнес</h2><div class="list" id="shop"></div><h2>Новая эра</h2><div class="list" id="era"></div>';
+  const bs=UPGRADES.map((u,i)=>item($('shop'),()=>{const p=price(i); if(s.coins<p)return; s.coins-=p; s.owned[i]++; s.bought++; beep(700); head(); update(); save();}));
+  const hint=document.createElement('p'); hint.className='muted center'; $('shop').appendChild(hint);
+  let armed=false;
+  const era=item($('era'),()=>{
+   if(!armed){armed=true; toast('Улучшения и коины сбросятся. Нажми ещё раз'); setTimeout(()=>armed=false,2500); return;}
+   s.eras++; s.coins=0; s.owned=UPGRADES.map(()=>0); armed=false; head(); update(); save(); toast('Новая эра! Доход ×'+mult());
+  });
+  update=()=>{
+   UPGRADES.forEach((u,i)=>{put(bs[i],row(`${u.icon} ${u.name} × ${s.owned[i]}`, u.tap?`+${fmt(u.tap*mult())} за нажатие`:`+${fmt(u.auto*mult())} в секунду`, fmt(price(i)))); bs[i].disabled=s.coins<price(i);
+   });
+   const last=s.owned.reduce((a,n,i)=>n?i:a,-1);
+   bs.forEach((b,i)=>b.hidden=i>last+2);
+   hint.textContent='На 10, 25, 50, 100 штуках доход удваивается. Новые покупки открываются по мере развития.';
+   put(era,row(`Сейчас доход ×${mult()}`,'Начни заново и получи +0,25 к множителю','от '+fmt(eraNeed()))); era.disabled=s.coins<eraNeed();
+  };
+ },
+ games(){
+  view.innerHTML='<h2>Режимы</h2><div class="list" id="modes"></div>';
+  const MODES=[['sprint','⏱️ Спринт',sprintTime+' секунд: нажимай как можно быстрее',()=>'Рекорд '+s.sprint,sprint],
+   ['rain','🌧️ Золотой дождь',rainTime+' секунд: лови монеты, не трогай бомбы',()=>'Рекорд '+s.rain,rain],
+   ['memory','🧠 Пары','Найди 8 пар за наименьшее число ходов',()=>'Играть',memory],
+   ['boss','👾 Босс',bossTime+' секунд, чтобы победить монстра',()=>'№ '+(s.boss+1),bossFight],
+   ['reaction','⚡ Реакция','Жми, как только кнопка станет зелёной',()=>s.react?s.react+' мс':'Играть',reaction],
+   ['match','🍭 Три в ряд',matchMoves+' ходов: собирай по три и больше',()=>'Рекорд '+s.match,match3]]
+  .sort((a,b)=>UNLOCK[a[0]]-UNLOCK[b[0]]);
+  const bs=MODES.map(([key,,,,fn])=>item($('modes'),()=>{stop(); update=()=>{}; fn();}));
+  update=()=>MODES.forEach(([key,title,desc,right],i)=>{
+   const locked=level()<UNLOCK[key], wait=Math.ceil(((s.cd[key]||0)-Date.now())/1000);
+   put(bs[i],row(title, locked?'Откроется на уровне '+UNLOCK[key]:wait>0?'Отдых перед следующей игрой':desc, locked?'🔒':wait>0?`${Math.floor(wait/60)}:${String(wait%60).padStart(2,'0')}`:right()));
+   bs[i].disabled=locked||wait>0;
+  });
+ },
+ goals(){
+  view.innerHTML='<h2>Ежедневный бонус</h2><div class="list" id="daily"></div><h2>Задания на сегодня</h2><div class="list" id="tasks"></div><h2>Достижения</h2><div class="list" id="goals"></div>';
+  const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+  const next=()=>s.daily===day()-1?s.streak+1:1;
+  const bonus=()=>(100+perSec()*60)*Math.min(s.daily===day()?s.streak:next(),7);
+  const d=item($('daily'),()=>{const g=bonus(); s.streak=next(); s.daily=day(); earn(g); head(); update(); save(); toast('Бонус +'+fmt(g));});
+  const TASKS=[['Нажми на монету','taps',[300,600,1000]],['Купи улучшения','bought',[3,5,8]],['Сыграй в мини-игры','plays',[1,2,3]]];
+  const need=i=>TASKS[i][2][(day()+i)%3];
+  const reward=()=>(500+perSec()*90+tapPower()*100);
+  const ts=TASKS.map((_,i)=>item($('tasks'),()=>{const g=reward(); s.tasks.done.push(i); earn(g); head(); update(); save(); toast('Награда +'+fmt(g));}));
+  const bs=GOALS.map((g,i)=>item($('goals'),()=>{s.claimed.push(i); earn(g[4]); head(); update(); save(); toast('Награда +'+fmt(g[4]));}));
+  update=()=>{
+   const got=s.daily===day();
+   put(d,row(got?'Бонус получен':'Забрать бонус', got?`Дней подряд: ${s.streak}. Приходи завтра`:'Заходи каждый день, бонус растёт до 7 дней', got?'✓':'+'+fmt(bonus()))); d.disabled=got;
+   if(!s.tasks||s.tasks.d!==day()) s.tasks={d:day(),from:{taps:s.taps,bought:s.bought,plays:s.plays},done:[]};
+   TASKS.forEach(([name,k],i)=>{const have=Math.min(s[k]-s.tasks.from[k],need(i)), done=s.tasks.done.includes(i); put(ts[i],row(name,`${fmt(have)} из ${fmt(need(i))}`,done?'✓':'+'+fmt(reward()))); ts[i].disabled=done||have<need(i);});
+   GOALS.forEach(([name,desc,k,need,gift],i)=>{const done=s.claimed.includes(i); put(bs[i],row(name,`${desc} (${fmt(Math.min(s[k],need))}/${fmt(need)})`,done?'✓':'+'+fmt(gift))); bs[i].disabled=done||s[k]<need;});
+  };
+ },
+ me(){
+  view.innerHTML='<h2>Скины монеты</h2><div class="list" id="skins"></div><h2>Настройки</h2><div class="list" id="opts"></div><h2>Статистика</h2><div class="list" id="stats"></div>';
+  const bs=SKINS.map((k,i)=>item($('skins'),()=>{
+   if(!s.skins.includes(i)){if(s.coins<k.price)return; s.coins-=k.price; s.skins.push(i);}
+   s.skin=i; head(); update(); save();
+  }));
+  const so=item($('opts'),()=>{s.sound=!s.sound; update(); save();}), vi=item($('opts'),()=>{s.vibro=!s.vibro; update(); save();});
+  let armed=false;
+  item($('opts'),()=>{
+   if(!armed){armed=true; toast('Весь прогресс удалится. Нажми ещё раз'); setTimeout(()=>armed=false,2500); return;}
+   s=fresh(); s.owned=UPGRADES.map(()=>0); save(); head(); open('tap');
+  }).innerHTML=row('Сбросить прогресс','Удалить всё и начать заново','');
+  const st=item($('stats'));
+  update=()=>{
+   SKINS.forEach((k,i)=>{const has=s.skins.includes(i); put(bs[i],row(`<i style="color:${k.c[1]}">●</i> ${k.name}`,has?'Куплен':'Новый вид монеты',s.skin===i?'Выбран':has?'Выбрать':fmt(k.price))); bs[i].disabled=!has&&s.coins<k.price;});
+   put(so,row('Звук','Сигналы при нажатии',s.sound?'Вкл':'Выкл')); put(vi,row('Вибрация','Отклик телефона',s.vibro?'Вкл':'Выкл'));
+   put(st,row('Всего заработано',`Нажатий: ${fmt(s.taps)} · улучшений: ${fmt(s.bought)} · эр: ${s.eras}`,fmt(s.earned)));
+  };
+ }
+};
+
+function finish(title,text,key){
+ if(key){s.cd[key]=Date.now()+restMinutes*60000; s.plays++;}
+ stop(); save();
+ view.innerHTML=`<div class="center"><h2>${title}</h2><p>${text}</p><div class="list">${key?'<p>Снова сыграть можно через ${restMinutes} мин..</p>':''}<button class="item" id="back">Назад к режимам</button></div></div>`;
+ $('back').onclick=()=>open('games');
+}
+function sprint(){
+ view.innerHTML=`<div class="center"><h2>Спринт</h2><div id="info">Время пойдёт с первого нажатия</div><h2 id="count">0</h2><button id="coin" class="coin" aria-label="Нажимать">${face(true)}</button><button class="item" id="back">Выйти</button></div>`;
+ paint($('coin')); $('back').onclick=()=>open('games');
+ let n=0,end=0,over=false;
+ press($('coin'),()=>{
+  if(over)return;
+  if(!end){end=Date.now()+sprintTime*1000; timers.push(setInterval(()=>{
+   const left=(end-Date.now())/1000; $('info').textContent='Осталось '+Math.max(0,left).toFixed(1)+' с';
+   if(left<=0){over=true; const g=n*tapPower(); earn(g); s.sprint=Math.max(s.sprint,n); head(); finish('Время вышло',`${n} нажатий. Награда +${fmt(g)}`,'sprint');}
+  },100));}
+  $('count').textContent=++n; const c=$('coin'); c.classList.add('hit'); setTimeout(()=>c.classList.remove('hit'),60); s.taps++; beep(520); buzz(8);
+ });
+}
+function rain(){
+ view.innerHTML='<div class="center"><div id="info">Поймано: 0</div></div><div id="field"></div><p><button class="item" id="back">Выйти</button></p>';
+ $('back').onclick=()=>open('games');
+ const f=$('field'), end=Date.now()+rainTime*1000; let n=0, drops=[], wait=0;
+ timers.push(setInterval(()=>{
+  const left=Math.ceil((end-Date.now())/1000);
+  if(left<=0){const g=n*tapPower()*3; earn(g); s.rain=Math.max(s.rain,n); head(); finish('Дождь кончился',`Поймано монет: ${n}. Награда +${fmt(g)}`,'rain'); return;}
+  if(--wait<=0){wait=11;
+   const b=document.createElement('button'), bomb=Math.random()<.2; b.className='drop'+(bomb?' bomb':''); b.textContent=bomb?'✕':'К'; b.setAttribute('aria-label',bomb?'Бомба':'Монета');
+   const d={el:b,y:-60,v:3+Math.random()*3}; b.style.left=Math.random()*(f.clientWidth-58)+'px'; b.style.top='-60px';
+   press(b,(x,y)=>{if(!b.isConnected)return; b.remove(); if(bomb){n=Math.max(0,n-5); pop(x,y,'-5'); beep(150); buzz(80);}else{n++; pop(x,y,'+1'); beep(660); buzz(8);}});
+   f.appendChild(b); drops.push(d);
+  }
+  drops=drops.filter(d=>{d.y+=d.v; d.el.style.top=d.y+'px'; if(d.y>f.clientHeight){d.el.remove(); return false;} return d.el.isConnected;});
+  $('info').textContent=`Поймано: ${n} · осталось ${left} с`;
+ },30));
+}
+function memory(){
+ view.innerHTML='<div class="center"><h2>Пары</h2><div id="info" class="muted">Ходов: 0</div></div><div id="cards"></div><button class="item" id="back">Выйти</button>';
+ $('back').onclick=()=>open('games');
+ const faces=['🍋','🚀','💎','🐷','🍀','🔑','👑','🎲'], deck=[...faces,...faces];
+ for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]];}
+ let first=null,lock=false,moves=0,found=0;
+ const grid=$('cards');
+ deck.forEach(face=>{
+  const b=document.createElement('button'); b.setAttribute('aria-label','Карта'); grid.appendChild(b);
+  b.onclick=()=>{
+   if(lock||b.className)return;
+   b.className='open'; b.textContent=face; beep(440);
+   if(!first){first=b; return;}
+   $('info').textContent='Ходов: '+(++moves);
+   const a=first; first=null;
+   if(a.textContent===face){a.className=b.className='done'; beep(880);
+    if(++found===8){const g=(200+tapPower()*50+perSec()*60)*(moves<=10?3:moves<=14?2:1); earn(g); if(moves<=10)s.memoryWins++; head(); lock=true; setTimeout(()=>{if(grid.isConnected)finish('Все пары найдены',`Ходов: ${moves}. Награда +${fmt(g)}`,'memory');},600);}
+   }else{lock=true; setTimeout(()=>{a.className=b.className=''; a.textContent=b.textContent=''; lock=false;},700);}
+  };
+ });
+}
+
+const BOSSES=[['👾','Слизень'],['🐀','Крыса-воришка'],['🦖','Динозавр'],['🤖','Робо-банкир'],['🐙','Кракен'],['👹','Тролль'],['🐉','Дракон'],['👽','Пришелец']];
+function bossFight(){
+ const n=s.boss, [icon,name]=BOSSES[n%BOSSES.length], max=bossLife*4**n;
+ let hp=max, end=0, over=false;
+ view.innerHTML=`<div class="center"><h2>${name}</h2><div class="bar"><i id="hp" style="width:100%;background:var(--pink)"></i></div><div id="info">Здоровье ${fmt(max)} · твой удар ${fmt(tapPower())}</div><button id="boss" aria-label="Ударить">${icon}</button><button class="item" id="back">Сбежать</button></div>`;
+ $('back').onclick=()=>open('games');
+ press($('boss'),(x,y)=>{
+  if(over)return;
+  if(!end){end=Date.now()+bossTime*1000; timers.push(setInterval(()=>{
+   const left=(end-Date.now())/1000; $('info').textContent=`Здоровье ${fmt(hp)} · ${Math.max(0,left).toFixed(1)} с`;
+   if(left<=0){over=true; finish('Босс устоял','Купи улучшения для нажатия и попробуй снова.',null);}
+  },100));}
+  const d=tapPower(); hp-=d; s.taps++; pop(x,y,'-'+fmt(d)); beep(300); buzz(10);
+  $('hp').style.width=Math.max(0,hp/max*100)+'%';
+  if(hp<=0){over=true; s.boss++; const g=max*2*mult(); earn(g); head(); finish('Победа!',`${name} повержен. Награда +${fmt(g)}`,'boss');}
+ });
+}
+function reaction(){
+ view.innerHTML='<div class="center"><h2>Реакция</h2><p id="info">Раунд 1 из 5</p><button class="btn" id="react">Нажми, чтобы начать</button><p><button class="item" id="back">Выйти</button></p></div>';
+ $('back').onclick=()=>open('games');
+ const b=$('react'), times=[]; let state='idle', from=0, timer;
+ const arm=()=>{state='wait'; b.className='btn'; b.textContent='Жди зелёный…'; timer=setTimeout(()=>{if(!b.isConnected)return; state='go'; from=performance.now(); b.className='btn go'; b.textContent='ЖМИ!';},1000+Math.random()*2500);};
+ press(b,()=>{
+  if(state==='idle'){arm(); return;}
+  if(state==='done')return;
+  let ms=1000; if(state==='go') ms=Math.round(performance.now()-from); else clearTimeout(timer);
+  times.push(ms); beep(state==='go'?700:150);
+  $('info').textContent=(state==='go'?ms+' мс':'Рано! Штраф 1000 мс')+(times.length<5?` · раунд ${times.length+1} из 5`:'');
+  if(times.length<5){arm(); return;}
+  state='done'; const avg=Math.round(times.reduce((a,v)=>a+v)/5);
+  const g=(300+tapPower()*40+perSec()*45)*(avg<350?2:avg<500?1:0.5); earn(g); s.react=s.react?Math.min(s.react,avg):avg; head();
+  finish('Готово',`Средняя реакция ${avg} мс. Награда +${fmt(g)}`,'reaction');
+ });
+}
+function match3(){
+ const KINDS=['🍓','🍋','🍇','🍏','🫐'], N=6, rnd=()=>Math.floor(Math.random()*KINDS.length);
+ const g=[]; for(let i=0;i<N*N;i++){let k; do{k=rnd();}while((i%N>1&&g[i-1]===k&&g[i-2]===k)||(i>=2*N&&g[i-N]===k&&g[i-2*N]===k)); g.push(k);}
+ const lines=()=>{const hit=new Set(); for(let i=0;i<N*N;i++) for(const [d,ok] of [[1,i%N<=N-3],[N,i<N*(N-2)]]) if(ok&&g[i]===g[i+d]&&g[i]===g[i+2*d]){hit.add(i);hit.add(i+d);hit.add(i+2*d);} return hit;};
+ view.innerHTML='<div class="center"><h2>Три в ряд</h2><p id="info"></p></div><div id="board"></div><button class="item" id="back">Выйти</button>';
+ $('back').onclick=()=>open('games');
+ const board=$('board'); let sel=null, moves=matchMoves, score=0, lock=false;
+ const cells=g.map((_,i)=>{const b=document.createElement('button'); board.appendChild(b); b.onclick=()=>pick(i); return b;});
+ const show=()=>{cells.forEach((b,i)=>{b.textContent=g[i]<0?'':KINDS[g[i]]; b.className=sel===i?'sel':'';}); $('info').textContent=`Ходов: ${moves} · собрано: ${score}`;};
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ async function pick(i){
+  if(lock||!moves)return;
+  const a=sel;
+  if(a===null||Math.abs(a%N-i%N)+Math.abs(Math.floor(a/N)-Math.floor(i/N))!==1){sel=a===i?null:i; show(); return;}
+  sel=null; lock=true; [g[a],g[i]]=[g[i],g[a]]; show();
+  let hit=lines();
+  if(!hit.size){await wait(250); [g[a],g[i]]=[g[i],g[a]]; show(); lock=false; return;}
+  moves--;
+  while(hit.size){
+   score+=hit.size; beep(600); hit.forEach(j=>g[j]=-1); show(); await wait(220);
+   for(let x=0;x<N;x++){const col=[]; for(let y=N-1;y>=0;y--) if(g[y*N+x]>=0) col.push(g[y*N+x]); for(let y=N-1,k=0;y>=0;y--,k++) g[y*N+x]=k<col.length?col[k]:rnd();}
+   show(); await wait(220); if(!board.isConnected)return; hit=lines();
+  }
+  lock=false;
+  if(!moves){const gift=score*(10+tapPower()*3+perSec()*2); earn(gift); s.match=Math.max(s.match,score); head(); finish('Ходы кончились',`Собрано фишек: ${score}. Награда +${fmt(gift)}`,'match');}
+ }
+ show();
+}
+
+const TABS=[['tap','🪙','Монета'],['shop','🏪','Бизнес'],['games','🎮','Игры'],['goals','🏆','Цели'],['me','👤','Профиль']];
+const navs=TABS.map(([id,icon,label])=>{const b=document.createElement('button'); b.innerHTML=`<span aria-hidden="true">${icon}</span>${label}`; b.onclick=()=>open(id); $('nav').appendChild(b); return b;});
+function open(id){
+ stop(); tab=id; navs.forEach((b,i)=>b.setAttribute('aria-selected',TABS[i][0]===id));
+ update=()=>{}; view.scrollTop=0; SCREENS[id](); update();
+}
+function loop(){
+ const now=Date.now(), sec=Math.max(0,now-s.time)/1000, away=sec>60;
+ const g=perSec()*(away?Math.min(sec,7200)*0.5:sec);
+ if(g)earn(g); if(away&&g>=1)toast('Пока тебя не было: +'+fmt(g));
+ s.time=now; head(); update();
+}
+const today=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+if(!s.tasks||s.tasks.d!==today) s.tasks={d:today,from:{taps:s.taps,bought:s.bought,plays:s.plays},done:[]};
+open('tap'); loop();
+setInterval(loop,200); setInterval(save,2000);
+addEventListener('pagehide',save); document.addEventListener('visibilitychange',save);
+</script>
+</body>
+</html>
